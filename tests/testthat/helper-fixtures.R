@@ -124,3 +124,39 @@ make_fixture <- function(n_countries = 3L,
   attr(ic, "sectors") <- sectors
   ic
 }
+
+#' Initial conditions that satisfy the equilibrium identities
+#'
+#' `make_fixture()` draws expenditure, value added and trade balances
+#' independently, so its output is not an equilibrium. This helper solves it
+#' once under the fixed trade balance and returns the solution as initial
+#' conditions: a scenario without policy change then reproduces the baseline
+#' in a single iteration.
+make_consistent_fixture <- function(...) {
+  ic <- make_fixture(...)
+  res <- update_equilibrium(
+    model = caliendo_parro_2015,
+    initial_conditions = ic,
+    model_scenario = list(),
+    settings = list(verbose = 0L, tolerance = 1e-10, vfactor = 0.3, max_iterations = 20000)
+  )
+  ic$trade_share <- res$output$trade_share_new
+  ic$expenditure <- data.table::setnames(data.table::copy(res$output$expenditure_new),
+                                         "country", "destination")
+  ic$value_added <- res$output$value_added_new
+  ic
+}
+
+#' Trade balance implied by a solution
+#'
+#' Sales minus expenditure by country, in the order of the countries. Valid
+#' without tariffs and export subsidies, as in the fixtures.
+implied_trade_balance <- function(res) {
+  expenditure <- data.table::setnames(data.table::copy(res$output$expenditure_new),
+                                      "country", "destination")
+  flows <- merge(res$output$trade_share_new, expenditure,
+                 by = c("destination", "sector"), suffixes = c("_share", "_expenditure"))
+  sales <- flows[, .(sales = sum(value_share * value_expenditure)), keyby = .(country = origin)]
+  spending <- expenditure[, .(spending = sum(value)), keyby = .(country = destination)]
+  sales$sales - spending$spending
+}

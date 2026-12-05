@@ -55,3 +55,30 @@ test_that("process_results dispatches the caliendo_parro_2015 method", {
   processed <- process_results(res)
   expect_type(processed, "list")
 })
+
+test_that("caliendo_parro_2015 removes trade imbalances under trade_balance_rule = 'zero'", {
+  ic <- make_consistent_fixture(seed = 11L)
+  expect_gt(max(abs(ic$trade_balance$value)), 0)
+  solve_without_policy_change <- function(rule) {
+    update_equilibrium(
+      model = caliendo_parro_2015,
+      initial_conditions = ic,
+      model_scenario = list(),
+      settings = list(verbose = 0L, tolerance = 1e-10, vfactor = 0.3, max_iterations = 20000,
+                      trade_balance_rule = rule)
+    )
+  }
+
+  # the fixed rule reproduces the baseline in a single iteration
+  res_fixed <- solve_without_policy_change("fixed")
+  expect_equal(res_fixed$info$iterations, 1)
+  expect_lt(max(abs(res_fixed$output$wage_change$value - 1)), 1e-8)
+  expect_equal(implied_trade_balance(res_fixed), ic$trade_balance$value, tolerance = 1e-6)
+
+  # removing the imbalances is a shock in itself: wages move and trade is balanced
+  res_zero <- solve_without_policy_change("zero")
+  expect_true(res_zero$info$convergence)
+  expect_gt(res_zero$info$iterations, 1)
+  expect_gt(max(abs(res_zero$output$wage_change$value - 1)), 1e-6)
+  expect_lt(max(abs(implied_trade_balance(res_zero))), 1e-6)
+})
