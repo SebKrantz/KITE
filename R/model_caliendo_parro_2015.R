@@ -50,7 +50,16 @@ caliendo_parro_2015 = function (input, settings) {
   input[['price_change']] = initialize_variable(settings[['model_dimensions']][c("country", "sector")])
   input[['input_cost_change']] = initialize_variable(settings[['model_dimensions']][c("country", "sector")])
   input[['trade_share_new']] = initialize_variable(settings[['model_dimensions']][c("origin", "destination", "sector")], value = 0)
-  input[['trade_balance_new']] = copy(input[['trade_balance']])
+
+  # Apply the trade balance rule before the first pass. Inside the loop it runs only at the end
+  # of an iteration, so the first iteration would otherwise solve on the baseline balance. Under
+  # "zero" a scenario without policy change then leaves wages at one and stops after a single
+  # iteration with the imbalances still in place. Value added starts at its baseline value, so
+  # for the other rules this is the baseline balance.
+  input[['trade_balance_new']] = update_trade_balance(input[['trade_balance']],
+                                                      input[['value_added']],
+                                                      input[['value_added']],
+                                                      settings[['trade_balance_rule']])
 
   # check for exogenous productivity and population changes
   if (is.null(input[['productivity_change']])) input[['productivity_change']] = initialize_variable(settings[['model_dimensions']][c("country", "sector")], value = 1)
@@ -370,7 +379,10 @@ update_output_income_cp_2015 = function (output_new,
     crit = check_convergence(output_new, out0, method = convergence_method)
     if (verbose == 2L) cat(sprintf("%.1e", crit), "after iteration", j)
     if (!is.finite(crit)) break
-    if (crit < tolerance) { inner_converged = TRUE; break }
+    # Expenditure is computed from the income of the previous pass, so a change that enters
+    # through income alone (the trade balance) reaches output only on the second pass. Testing
+    # on the first pass would stop with output untouched and income inconsistent with it.
+    if (crit < tolerance && (j > 1 || max_inner_iterations < 2)) { inner_converged = TRUE; break }
     j = j + 1
   }
 

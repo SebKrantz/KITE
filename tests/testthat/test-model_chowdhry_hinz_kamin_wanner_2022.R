@@ -58,3 +58,33 @@ test_that("process_results dispatches the chowdhry_hinz_kamin_wanner_2022 method
   processed <- process_results(res)
   expect_type(processed, "list")
 })
+
+test_that("chowdhry_hinz_kamin_wanner_2022 agrees with caliendo_parro_2015 under trade_balance_rule = 'zero'", {
+  # without a coalition the two models describe the same economy
+  ic <- make_consistent_fixture(seed = 11L)
+  settings <- list(verbose = 0L, tolerance = 1e-10, vfactor = 0.3, max_iterations = 20000,
+                   trade_balance_rule = "zero")
+  res_cp <- update_equilibrium(
+    model = caliendo_parro_2015,
+    initial_conditions = ic,
+    model_scenario = list(),
+    settings = settings
+  )
+  res_chkw <- update_equilibrium(
+    model = chowdhry_hinz_kamin_wanner_2022,
+    initial_conditions = ic,
+    model_scenario = list(),
+    settings = settings
+  )
+  expect_true(res_chkw$info$convergence)
+  expect_lt(max(abs(implied_trade_balance(res_chkw))), 1e-6)
+
+  merged <- merge(res_cp$output$trade_share_new, res_chkw$output$trade_share_new,
+                  by = c("origin", "destination", "sector"),
+                  suffixes = c("_cp", "_chkw"))
+  expect_lt(max(abs(merged$value_cp - merged$value_chkw)), 1e-6)
+
+  # the balance is reported by country, as under the other rules
+  expect_s3_class(res_chkw$output$trade_balance_new, "data.table")
+  expect_equal(res_chkw$output$trade_balance_new$value, rep(0, 3))
+})
