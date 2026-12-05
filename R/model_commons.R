@@ -46,8 +46,12 @@ update_trade_balance = function (trade_balance,
                              },
 
                              "zero" = {
-                               # Set all trade balances to zero
-                               rep(0, length(trade_balance))
+                               # Set all trade balances to zero. Names and dimensions are kept:
+                               # the models index the balance by country name, and a bare vector
+                               # would return NA there.
+                               trade_balance_new = copy(trade_balance)
+                               trade_balance_new[] = 0
+                               trade_balance_new
                              },
 
                              stop("Invalid trade_balance_rule specified. Choose 'fixed', 'fixed_country_share', 'fixed_global_share', or 'zero'.")

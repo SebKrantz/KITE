@@ -10,6 +10,12 @@
   convergence after its first pass, before a change in income had fed back into expenditure. The
   rule is now applied before the first pass and the inner loop takes at least two passes. Scenarios
   under the default `"fixed"` rule are unaffected.
+- `chowdhry_hinz_kamin_wanner_2022`: `trade_balance_rule = "zero"` returned a solution that did
+  not clear the goods market. The rule returned a vector without country names; the expenditure
+  update indexes the balance by country name, got `NA`, and its guard against non-finite values
+  then kept the previous expenditure, so expenditure never updated. The rule now keeps names and
+  dimensions. Without a coalition the model again agrees with `caliendo_parro_2015`, and
+  `trade_balance_new` is returned as a table by country under every rule.
 
 # KITE 26.05 — Balmy Cumbuco
 
